@@ -126,25 +126,7 @@ The main laptop-side files used by this guide are:
 | `src/smartcap_ocr_speech.py` | OCR/speech helper; verify whether it is part of the final launch workflow |
 | `tests/` | OCR test scripts and test assets |
 | `scripts/` | Utility scripts, not normally required for everyday operation |
-| `archive/` | Older backup scripts; do not use these to run the final system |
 
-### 4.1 Raspberry Pi source file – required before claiming a complete reproduction
-
-The final Raspberry Pi-side program has been referred to as `smartcap_pi.py`. It must be included in the repository and verified before this guide can be considered fully reproducible.
-
-The Pi-side program is expected to implement the actual camera capture/streaming, mode/control communication, audio receiving/playback, and headphone-button handling used by the final setup. **Those responsibilities and the exact launch command must be checked against the real final Pi source file.**
-
-The earlier laptop-side file listing did not include `smartcap_pi.py`. Therefore:
-
-- Add the verified final Pi-side script to the repository, preferably under a clearly named `raspberry_pi/` directory or `src/`.
-- Include any additional Pi-side modules it imports.
-- Document its actual Python and system dependencies.
-- Verify its listening ports and message protocol against `src/live_yolo.py`.
-- Do not use an old experimental or backup version as a substitute.
-
-Until this is done, the Pi-side instructions in this Wiki are a setup framework, not a verified, copy-and-run installation procedure.
-
----
 
 ## 5. Network Configuration
 
@@ -499,9 +481,6 @@ Record the working NVIDIA driver/CUDA details using:
 nvidia-smi
 ```
 
-Add the tested versions to the project documentation or separate environment-specific requirement files, for example `requirements-ai.txt`, `requirements-ocr.txt`, and `requirements-pi.txt`. Do not invent version pins: use the versions actually tested on the working setup.
-
----
 
 ## 9. Model and Voice Assets
 
