@@ -1,9 +1,15 @@
-# Smart Cap – Complete Project Documentation
+# Smart Cap – Complete Setup and Installation Guide
 
 > **Project:** Smart Cap – An AI-Based Assistive Cap  
 > **Purpose:** A wearable prototype that captures visual information, detects common objects and selected object colours, recognises printed text, and provides spoken feedback through headphones.
 
-This document describes the final selected architecture and the setup process for both the Acer laptop and Raspberry Pi 5. It intentionally excludes abandoned experiments and alternative implementations.
+**Wiki navigation:** [Project repository](https://github.com/ivanantonybabu/Smart-Cap) · [Source code](https://github.com/ivanantonybabu/Smart-Cap/tree/main/src)
+
+This GitHub Wiki page explains the selected Smart Cap architecture and the setup process for the Acer laptop and Raspberry Pi 5. It focuses on the final PaddleOCR-based implementation and excludes abandoned experiments and alternative approaches.
+
+**Who should use this guide?** Anyone setting up the project on a fresh Raspberry Pi 5 and a compatible Ubuntu laptop. Work through the sections in order. Replace every example value with the values from your own devices.
+
+> **Reproducibility status:** Some machine-specific details and the final Raspberry Pi-side program still need to be verified against the exact working source code. Those items are explicitly marked below; do not treat them as confirmed installation commands until checked.
 
 ---
 
@@ -102,49 +108,41 @@ The laptop used during development has an NVIDIA RTX 4050 Laptop GPU with 6 GB V
 
 ---
 
-## 4. Repository Structure
+## 4. Source Code and Project Files
 
-The recommended GitHub repository structure is:
+The GitHub repository contains the project source code, tests, helper scripts, and supporting documentation.
 
-```text
-Smart-Cap/
-│
-├── README.md
-├── LICENSE
-├── .gitignore
-├── requirements.txt
-│
-├── src/
-│   ├── camera_receiver.py
-│   ├── live_ocr.py
-│   ├── live_yolo.py
-│   ├── mode_receiver.py
-│   ├── ocr_worker.py
-│   └── smartcap_ocr_speech.py
-│
-├── tests/
-│   ├── test_ocr.py
-│   ├── test_paddle_ocr.py
-│   ├── test_paddle_ocr_stream.py
-│   └── assets/
-│
-├── scripts/
-│   └── send_audio_test.py
-│
-├── docs/
-│   ├── DOCUMENTATION.md
-│   └── images/
-│
-└── archive/
-```
+Repository: [Smart-Cap on GitHub](https://github.com/ivanantonybabu/Smart-Cap)
 
-### 4.1 Important file placement note
+The main laptop-side files used by this guide are:
 
-The Raspberry Pi-side program used to start the camera, receive mode/audio data, and play audio must also be included in the repository. In the development setup this program has been referred to as `smartcap_pi.py`.
+| File | Purpose |
+|---|---|
+| `src/live_yolo.py` | Main laptop application: object detection, mode handling, speech workflow, and communication with the Pi |
+| `src/ocr_worker.py` | Local PaddleOCR TCP worker running on the Acer laptop |
+| `src/live_ocr.py` | OCR-related application/helper script; use only if called by the final application workflow |
+| `src/camera_receiver.py` | Camera receiving/helper script; verify whether it is part of the final launch workflow |
+| `src/mode_receiver.py` | Mode/control helper; verify whether it is part of the final launch workflow |
+| `src/smartcap_ocr_speech.py` | OCR/speech helper; verify whether it is part of the final launch workflow |
+| `tests/` | OCR test scripts and test assets |
+| `scripts/` | Utility scripts, not normally required for everyday operation |
+| `archive/` | Older backup scripts; do not use these to run the final system |
 
-**Before publishing the repository, verify the final working Pi-side script and add it to `src/` (or a clearly named `raspberry_pi/` directory).** It was not present in the laptop-side file listing used to prepare this documentation. Do not substitute an old or experimental script.
+### 4.1 Raspberry Pi source file – required before claiming a complete reproduction
 
-The `archive/` directory is for older backup scripts only. They are not used to run the final system.
+The final Raspberry Pi-side program has been referred to as `smartcap_pi.py`. It must be included in the repository and verified before this guide can be considered fully reproducible.
+
+The Pi-side program is expected to implement the actual camera capture/streaming, mode/control communication, audio receiving/playback, and headphone-button handling used by the final setup. **Those responsibilities and the exact launch command must be checked against the real final Pi source file.**
+
+The earlier laptop-side file listing did not include `smartcap_pi.py`. Therefore:
+
+- Add the verified final Pi-side script to the repository, preferably under a clearly named `raspberry_pi/` directory or `src/`.
+- Include any additional Pi-side modules it imports.
+- Document its actual Python and system dependencies.
+- Verify its listening ports and message protocol against `src/live_yolo.py`.
+- Do not use an old experimental or backup version as a substitute.
+
+Until this is done, the Pi-side instructions in this Wiki are a setup framework, not a verified, copy-and-run installation procedure.
 
 ---
 
@@ -396,17 +394,13 @@ Verify the installation:
 python -c "import torch; print('PyTorch:', torch.__version__); print('CUDA available:', torch.cuda.is_available()); print('GPU:', torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'Not detected')"
 ```
 
-Install the remaining project dependencies:
+Install the packages needed by the YOLO application in this environment:
 
 ```bash
 pip install numpy opencv-python ultralytics piper-tts
 ```
 
-If using the repository requirements file, install its compatible packages after PyTorch has been installed:
-
-```bash
-pip install -r requirements.txt
-```
+**Do not install the entire shared `requirements.txt` into this environment if it also lists PaddleOCR.** The project deliberately uses separate laptop environments: `ai-env` for the YOLO/Piper application and `ocr-env` for PaddleOCR. Installing every dependency into both environments can create unnecessary package duplication or version conflicts.
 
 Check that Ultralytics can import:
 
@@ -416,19 +410,20 @@ python -c "from ultralytics import YOLO; print('Ultralytics import successful')"
 
 ### 7.4 Add the YOLO model
 
-The current `live_yolo.py` configuration refers to:
+The current `live_yolo.py` configuration has been reported to use:
 
 ```python
 MODEL_PATH = os.path.expanduser("~/smartcap/yolo11s.pt")
 ```
 
-This means the program expects the model file at:
+This is a machine-specific path. If you clone the repository into `~/Smart-Cap`, the model path does **not** automatically change to `~/Smart-Cap/yolo11s.pt`.
 
-```text
-~/smartcap/yolo11s.pt
-```
+Choose one consistent approach:
 
-Place the required YOLO model at that location, or update `MODEL_PATH` to the actual location of the model.
+1. Put the model at the exact path configured in the script (`~/smartcap/yolo11s.pt`), or
+2. Edit `MODEL_PATH` to point to the model's actual location on your computer.
+
+Do the same check for the Piper voice path in Section 8. Do not assume that the repository folder and the model/voice asset folder are the same.
 
 Do not upload model weights to GitHub unless there is a specific reason and the repository's size and model licensing have been considered.
 
@@ -450,11 +445,13 @@ Then install PaddleOCR:
 pip install paddleocr
 ```
 
-If the repository's requirements file has not already been installed in this environment, install the common project dependencies as needed:
+Install the packages imported by the OCR worker in this environment:
 
 ```bash
 pip install numpy opencv-python
 ```
+
+Install the compatible PaddlePaddle package first, then PaddleOCR. Keep the versions that are confirmed to work together on the target laptop.
 
 Verify PaddleOCR:
 
@@ -468,11 +465,49 @@ The OCR worker initialises PaddleOCR with English recognition and disables docum
 
 ---
 
-## 8. Model and Voice Assets
+## 8. Record the Tested Software Versions
+
+The original setup notes identify the operating-system versions and the major Python packages, but they do not provide a complete, verified package-version lock for every environment. A fresh installation may therefore resolve to newer versions than the development machine used.
+
+Before presenting this Wiki as a fully reproducible build, capture the versions from the working Acer environments:
+
+In `ai-env`:
+
+```bash
+source ai-env/bin/activate
+python --version
+pip freeze
+```
+
+In `ocr-env`:
+
+```bash
+source ocr-env/bin/activate
+python --version
+pip freeze
+```
+
+On the Raspberry Pi:
+
+```bash
+python3 --version
+```
+
+Record the working NVIDIA driver/CUDA details using:
+
+```bash
+nvidia-smi
+```
+
+Add the tested versions to the project documentation or separate environment-specific requirement files, for example `requirements-ai.txt`, `requirements-ocr.txt`, and `requirements-pi.txt`. Do not invent version pins: use the versions actually tested on the working setup.
+
+---
+
+## 9. Model and Voice Assets
 
 The project uses external model and voice files. These are not ordinary Python dependencies and should be stored locally on the machine that uses them.
 
-### 8.1 YOLO model
+### 9.1 YOLO model
 
 The current laptop code refers to:
 
@@ -482,7 +517,7 @@ The current laptop code refers to:
 
 Make sure the file exists at the configured path.
 
-### 8.2 Piper voice
+### 9.2 Piper voice
 
 The current laptop code refers to:
 
@@ -500,7 +535,7 @@ Make sure the voice model and its matching configuration file are present.
 
 The voice filename must match the `PIPER_MODEL` value in `live_yolo.py`.
 
-### 8.3 Check configured paths
+### 9.3 Check configured paths
 
 Before starting the application, verify:
 
@@ -514,13 +549,13 @@ If your project is stored in another directory, either place the assets in the p
 
 ---
 
-## 9. Running the Complete System
+## 10. Running the Complete System
 
 The final setup is started manually. It does not depend on a systemd boot service or automatic startup.
 
 Start the components in the following order.
 
-### 9.1 Step 1 – Start the Raspberry Pi application
+### 10.1 Step 1 – Start the Raspberry Pi application
 
 On the Raspberry Pi, activate the Pi environment and start the verified Pi-side program.
 
@@ -538,7 +573,7 @@ The filename above must match the verified final Pi-side script. If the final sc
 
 Confirm that the camera and communication services start without errors.
 
-### 9.2 Step 2 – Start the OCR worker on the Acer
+### 10.2 Step 2 – Start the OCR worker on the Acer
 
 On the Acer laptop, open a terminal:
 
@@ -563,7 +598,7 @@ Expected startup messages include:
 [OCR] Ready; listening on 127.0.0.1:6002
 ```
 
-### 9.3 Step 3 – Start the main laptop application
+### 10.3 Step 3 – Start the main laptop application
 
 Open a second terminal on the Acer laptop:
 
@@ -577,7 +612,7 @@ Keep this terminal open. The program connects to the Raspberry Pi and communicat
 
 **Path note:** The current code uses model and voice paths under `~/smartcap/`. If the repository is cloned as `~/Smart-Cap`, the code may still expect assets under `~/smartcap/`. This is acceptable only if those configured paths exist. Update the paths or place the assets accordingly.
 
-### 9.4 Step 4 – Verify operation
+### 10.4 Step 4 – Verify operation
 
 Check each function separately:
 
@@ -594,7 +629,7 @@ Do not troubleshoot all components at once. Identify the first stage that fails 
 
 ---
 
-## 10. Configuration Values to Personalise
+## 11. Configuration Values to Personalise
 
 Before running the project on a new network or computer, review the configuration values in the source files.
 
@@ -616,9 +651,9 @@ Never copy example IP addresses or Bluetooth addresses from this document as if 
 
 ---
 
-## 11. Troubleshooting and Important Tips
+## 12. Troubleshooting and Important Tips
 
-### 11.1 Laptop cannot connect to the Pi
+### 12.1 Laptop cannot connect to the Pi
 
 - Confirm both devices are connected to the same Wi-Fi network.
 - Re-run `hostname -I` on the Pi and update `PI_IP` in `live_yolo.py`.
@@ -626,21 +661,21 @@ Never copy example IP addresses or Bluetooth addresses from this document as if 
 - Confirm the client and server use matching ports.
 - Check firewall rules on the machine hosting the server.
 
-### 11.2 Camera feed is unavailable
+### 12.2 Camera feed is unavailable
 
 - Check the USB camera connection.
 - Run `ls /dev/video*` on the Pi.
 - Verify that the Pi-side program uses the correct camera device.
 - Close other applications that may already be using the camera.
 
-### 11.3 OCR worker does not start
+### 12.3 OCR worker does not start
 
 - Activate `ocr-env`, not `ai-env`.
 - Confirm PaddleOCR and the matching PaddlePaddle package are installed in `ocr-env`.
 - Check whether port `6002` is already in use.
 - Read the complete terminal error before changing packages.
 
-### 11.4 YOLO does not detect the GPU
+### 12.4 YOLO does not detect the GPU
 
 - Run `nvidia-smi`.
 - Activate `ai-env`.
@@ -648,7 +683,7 @@ Never copy example IP addresses or Bluetooth addresses from this document as if 
 - Install a PyTorch build compatible with the installed NVIDIA driver and supported CUDA runtime.
 - Confirm the YOLO model path exists.
 
-### 11.5 Piper cannot generate speech
+### 12.5 Piper cannot generate speech
 
 - Confirm that the `piper` executable is available:
 
@@ -660,7 +695,7 @@ which piper
 - Confirm that the matching `.onnx.json` configuration file exists.
 - Check the configured voice path in `live_yolo.py`.
 
-### 11.6 No audio from the headphones
+### 12.6 No audio from the headphones
 
 - Confirm that the Soundcore Q20i is connected to the Raspberry Pi.
 - Check that it is selected as the active audio output.
@@ -668,7 +703,7 @@ which piper
 - Confirm that the Pi audio receiver is running and that the laptop can reach its audio port.
 - Keep the headphones sufficiently charged.
 
-### 11.7 High latency or slow performance
+### 12.7 High latency or slow performance
 
 - Keep the camera resolution and frame rate appropriate for the Wi-Fi connection.
 - Avoid running unnecessary applications on the Pi.
@@ -676,7 +711,7 @@ which piper
 - Avoid starting multiple copies of the OCR worker or main application.
 - Keep the OCR worker running in its own terminal while the main application is active.
 
-### 11.8 Avoid these common mistakes
+### 12.8 Avoid these common mistakes
 
 - Do not use the laptop's IP address where the Pi's IP address is required.
 - Do not change a port on only one side of a TCP connection.
@@ -688,7 +723,7 @@ which piper
 
 ---
 
-## 12. Final Operating Checklist
+## 13. Final Operating Checklist
 
 Use this checklist before each demonstration.
 
@@ -724,7 +759,7 @@ Use this checklist before each demonstration.
 
 ---
 
-## 13. Limitations and Safety
+## 14. Limitations and Safety
 
 Smart Cap is an educational assistive-technology prototype. Object detection and OCR performance depend on camera quality, lighting, viewing angle, network conditions, model performance, and the printed text.
 
@@ -734,7 +769,7 @@ It is not a replacement for prescribed vision aids, mobility tools, a trained gu
 
 ---
 
-## 14. Future Development
+## 15. Future Development
 
 Potential future improvements include:
 
@@ -747,7 +782,7 @@ Potential future improvements include:
 
 ---
 
-## 15. Final Notes for Contributors
+## 16. Final Notes for Contributors
 
 Before using this documentation to reproduce the project:
 
@@ -757,4 +792,4 @@ Before using this documentation to reproduce the project:
 4. Install GPU frameworks that match the target computer's driver and CUDA environment.
 5. Test camera streaming, OCR, object detection, TTS, and headphone playback separately before testing the complete system.
 
-The project is designed to be started manually, with the Raspberry Pi application, OCR worker, and main laptop application running in their respective terminals.
+The project is designed to be started manually, with the Raspberry Pi application, OCR worker, and main laptop application running in their respective terminals. The exact Pi-side launch command, dependencies, and protocol must be finalised from the verified Pi source before this page can serve as a complete copy-and-run reproduction guide.
